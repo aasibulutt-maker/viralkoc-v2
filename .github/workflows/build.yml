@@ -1,4 +1,4 @@
-name: ViralKoc APK Derle
+name: ViralKoc PRO APK Derle
 
 on:
   push:
@@ -12,17 +12,16 @@ jobs:
       - name: Kodu Indir
         uses: actions/checkout@v4
 
-      - name: Klasorleri Duzelt
+      - name: Klasorleri Otomatik Duzenle
         run: |
           mkdir -p app/src/main/java/com/viralkoc/app
           M=$(find . -path "./app/src/main/AndroidManifest.xml" -prune -o -iname "AndroidManifest.xml" -print -quit)
           if [ -n "$M" ]; then mv "$M" app/src/main/AndroidManifest.xml; fi
-          A=$(find . -path "./app/src/main/java/com/viralkoc/app/ApiClient.kt" -prune -o -iname "ApiClient.kt" -print -quit)
-          if [ -n "$A" ]; then mv "$A" app/src/main/java/com/viralkoc/app/ApiClient.kt; fi
-          C=$(find . -path "./app/src/main/java/com/viralkoc/app/MainActivity.kt" -prune -o -iname "MainActivity.kt" -print -quit)
-          if [ -n "$C" ]; then mv "$C" app/src/main/java/com/viralkoc/app/MainActivity.kt; fi
+          find . -path "./app/src/main/java/com/viralkoc/app" -prune -o -path "./.git" -prune -o -name "*.kt" -print | while read -r f; do
+            mv "$f" "app/src/main/java/com/viralkoc/app/$(basename "$f")"
+          done
           rm -rf app/app
-          ls -la app/src/main app/src/main/java/com/viralkoc/app
+          ls -la app/src/main/java/com/viralkoc/app
 
       - name: Java 17 Kur
         uses: actions/setup-java@v4
@@ -36,10 +35,10 @@ jobs:
           gradle-version: '8.7'
 
       - name: APK Derle
-        run: gradle assembleDebug --stacktrace
+        run: gradle assembleDebug
 
       - name: APK Dosyasini Yukle
         uses: actions/upload-artifact@v4
         with:
-          name: ViralKoc-v1-APK
+          name: ViralKoc-PRO-v2-APK
           path: app/build/outputs/apk/debug/app-debug.apk
