@@ -6,57 +6,37 @@ import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.compose.setContent
+import androidx.activity.compose.*
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.*
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.*
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.input.*
+import androidx.compose.ui.unit.*
 import kotlinx.coroutines.launch
 
-private val BgDark = Color(0xFF0E0E12)
-private val CardDark = Color(0xFF1A1A24)
-private val AccentPink = Color(0xFFFF2E63)
-private val AccentCyan = Color(0xFF08D9D6)
-private val TextMain = Color(0xFFF4F4F8)
-private val TextSub = Color(0xFFA0A4B8)
+private val Bg = Color(0xFF0E0E12)
+private val CardBg = Color(0xFF1A1A24)
+private val Pink = Color(0xFFFF2E63)
+private val Cyan = Color(0xFF08D9D6)
+private val Txt = Color(0xFFF4F4F8)
+private val Sub = Color(0xFFA0A4B8)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme(
-                colorScheme = darkColorScheme(
-                    primary = AccentPink,
-                    secondary = AccentCyan,
-                    background = BgDark,
-                    surface = CardDark,
-                    onBackground = TextMain,
-                    onSurface = TextMain
-                )
-            ) {
+            MaterialTheme(darkColorScheme(primary = Pink, secondary = Cyan, background = Bg, surface = CardBg, onBackground = Txt, onSurface = Txt)) {
                 ViralKocApp()
             }
         }
@@ -65,321 +45,194 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun ViralKocApp() {
-    val context = LocalContext.current
-    val clipboard = LocalClipboardManager.current
+    val ctx = LocalContext.current
+    val clip = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
-    val prefs = remember { context.getSharedPreferences("viralkoc_prefs", Context.MODE_PRIVATE) }
+    val prefs = remember { ctx.getSharedPreferences("viralkoc_prefs", Context.MODE_PRIVATE) }
+    fun msg(s: String) = Toast.makeText(ctx, s, Toast.LENGTH_LONG).show()
 
-    var selectedTab by remember { mutableIntStateOf(0) }
-
+    var tab by remember { mutableIntStateOf(0) }
     var apiKey by remember { mutableStateOf(prefs.getString("api_key", "") ?: "") }
-    var modelName by remember { mutableStateOf(prefs.getString("model_name", "gemini-2.5-flash") ?: "gemini-2.5-flash") }
+    var model by remember { mutableStateOf(prefs.getString("model_name", "gemini-2.5-flash") ?: "gemini-2.5-flash") }
     var niche by remember { mutableStateOf(prefs.getString("niche", "") ?: "") }
-    var tone by remember { mutableStateOf(prefs.getString("tone", "Samimi, merak uyandırıcı, net ve akıcı") ?: "") }
-    var accountProfile by remember { mutableStateOf(prefs.getString("account_profile", "") ?: "") }
-    var generatedScript by remember { mutableStateOf(prefs.getString("last_script", "") ?: "") }
+    var tone by remember { mutableStateOf(prefs.getString("tone", "Samimi, merak uyandırıcı, net") ?: "") }
+    var profile by remember { mutableStateOf(prefs.getString("account_profile", "") ?: "") }
+    var script by remember { mutableStateOf(prefs.getString("last_script", "") ?: "") }
+    var trList by remember { mutableStateOf<List<String>>(emptyList()) }
+    var glbList by remember { mutableStateOf<List<String>>(emptyList()) }
+    var selTrends by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var busy by remember { mutableStateOf(false) }
+    var plat by remember { mutableStateOf("TikTok + Reels") }
+    var topic by remember { mutableStateOf("") }
+    var reader by remember { mutableStateOf(false) }
+    var fontSz by remember { mutableFloatStateOf(26f) }
+    var imgUri by remember { mutableStateOf<Uri?>(null) }
+    var preview by remember { mutableStateOf<Bitmap?>(null) }
+    var showKey by remember { mutableStateOf(false) }
 
-    var trendsTr by remember { mutableStateOf<List<String>>(emptyList()) }
-    var trendsGlobal by remember { mutableStateOf<List<String>>(emptyList()) }
-    var selectedTrends by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var isFetchingTrends by remember { mutableStateOf(false) }
-
-    var selectedPlatform by remember { mutableStateOf("TikTok + Reels") }
-    var extraTopic by remember { mutableStateOf("") }
-    var isGenerating by remember { mutableStateOf(false) }
-    var showReader by remember { mutableStateOf(false) }
-    var readerFontSize by remember { mutableFloatStateOf(26f) }
-
-    var pickedImageUri by remember { mutableStateOf<Uri?>(null) }
-    var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var isAnalyzing by remember { mutableStateOf(false) }
-
-    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) {
-            pickedImageUri = uri
-            scope.launch {
-                previewBitmap = ApiClient.loadPreviewBitmap(context, uri)
-            }
-        }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) { imgUri = uri; scope.launch { preview = ApiClient.loadPreviewBitmap(ctx, uri) } }
     }
 
-    if (showReader) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black)
-                .padding(18.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("Okuma Modu", color = AccentCyan, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+    if (reader) {
+        Column(Modifier.fillMaxSize().background(Color.Black).padding(16.dp)) {
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                Text("Okuma Modu", color = Cyan, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { readerFontSize = (readerFontSize - 3f).coerceAtLeast(16f) }) {
-                        Text("A-", color = TextMain)
-                    }
-                    OutlinedButton(onClick = { readerFontSize = (readerFontSize + 3f).coerceAtMost(44f) }) {
-                        Text("A+", color = TextMain)
-                    }
-                    Button(
-                        onClick = { showReader = false },
-                        colors = ButtonDefaults.buttonColors(containerColor = AccentPink)
-                    ) {
-                        Text("Kapat", color = Color.White)
-                    }
+                    OutlinedButton(onClick = { fontSz = (fontSz - 3f).coerceAtLeast(16f) }) { Text("A-", color = Txt) }
+                    OutlinedButton(onClick = { fontSz = (fontSz + 3f).coerceAtMost(44f) }) { Text("A+", color = Txt) }
+                    Button(onClick = { reader = false }, colors = ButtonDefaults.buttonColors(containerColor = Pink)) { Text("Kapat", color = Color.White) }
                 }
             }
-            Spacer(modifier = Modifier.height(16.dp))
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-            ) {
-                Text(
-                    text = generatedScript.ifEmpty { "Henüz üretilmiş metin yok." },
-                    color = Color.White,
-                    fontSize = readerFontSize.sp,
-                    lineHeight = (readerFontSize * 1.45f).sp
-                )
+            Spacer(Modifier.height(14.dp))
+            Box(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                Text(script.ifEmpty { "Henüz metin yok." }, color = Color.White, fontSize = fontSz.sp, lineHeight = (fontSz * 1.45f).sp)
             }
         }
         return
     }
 
     Scaffold(
-        containerColor = BgDark,
+        containerColor = Bg,
         bottomBar = {
-            NavigationBar(containerColor = CardDark) {
-                val tabs = listOf("🎬 Bugün", "📊 Analiz", "🌍 Trendler", "⚙️ Ayarlar")
-                tabs.forEachIndexed { index, label ->
+            NavigationBar(containerColor = CardBg) {
+                listOf("🎬 Bugün", "📊 Analiz", "🌍 Trendler", "⚙️ Ayarlar").forEachIndexed { i, t ->
                     NavigationBarItem(
-                        selected = selectedTab == index,
-                        onClick = { selectedTab = index },
-                        icon = { Text(label.substringBefore(" "), fontSize = 18.sp) },
-                        label = { Text(label.substringAfter(" "), fontSize = 11.sp) }
+                        selected = tab == i, onClick = { tab = i },
+                        icon = { Text(t.substringBefore(" "), fontSize = 18.sp) },
+                        label = { Text(t.substringAfter(" "), fontSize = 11.sp) }
                     )
                 }
             }
         }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-        ) {
-            when (selectedTab) {
+    ) { pad ->
+        Column(Modifier.fillMaxSize().padding(pad).padding(14.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            when (tab) {
                 0 -> {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Text(
-                            text = "ViralKoç — Günün Video Motoru",
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = TextMain
-                        )
-                        Text(
-                            text = if (accountProfile.isNotEmpty())
-                                "Hesap hafızan aktif. İstatistiklerin + günün trendleri eşleştirilecek."
-                            else
-                                "İpucu: Daha nokta atışı öneriler için önce Analiz sekmesinden istatistik ekran görüntünü okut.",
-                            fontSize = 13.sp,
-                            color = if (accountProfile.isNotEmpty()) AccentCyan else TextSub
-                        )
-
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(listOf("TikTok + Reels", "Sadece TikTok", "Sadece Instagram Reels")) { p ->
-                                val active = selectedPlatform == p
-                                Button(
-                                    onClick = { selectedPlatform = p },
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = if (active) AccentPink else CardDark
-                                    ),
-                                    shape = RoundedCornerShape(20.dp)
-                                ) {
-                                    Text(p, color = Color.White, fontSize = 12.sp)
-                                }
+                    Text("ViralKoç — Video Motoru", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Txt)
+                    Text(if (profile.isNotEmpty()) "Hesap hafızan aktif." else "Önce Analiz sekmesinden istatistik okutabilirsin.", fontSize = 13.sp, color = if (profile.isNotEmpty()) Cyan else Sub)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(listOf("TikTok + Reels", "Sadece TikTok", "Sadece Reels")) { p ->
+                            Button(onClick = { plat = p }, colors = ButtonDefaults.buttonColors(containerColor = if (plat == p) Pink else CardBg), shape = RoundedCornerShape(20.dp)) {
+                                Text(p, color = Color.White, fontSize = 12.sp)
                             }
                         }
-
-                        OutlinedTextField(
-                            value = extraTopic,
-                            onValueChange = { extraTopic = it },
-                            label = { Text("İsteğe bağlı bugünün özel konusu / notu") },
-                            placeholder = { Text("Boş bırakırsan hesabına ve trendlere göre kendi seçer") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true
-                        )
-
-                        Button(
-                            onClick = {
-                                if (apiKey.isBlank()) {
-                                    Toast.makeText(context, "Önce Ayarlar'dan API anahtarını gir.", Toast.LENGTH_LONG).show()
-                                    selectedTab = 3
-                                    return@Button
-                                }
-                                scope.launch {
-                                    isGenerating = true
-                                    if (trendsTr.isEmpty() && trendsGlobal.isEmpty()) {
-                                        trendsTr = ApiClient.fetchTrends("TR")
-                                        trendsGlobal = ApiClient.fetchTrends("US")
-                                    }
-                                    val activeTrends = if (selectedTrends.isNotEmpty()) {
-                                        selectedTrends.joinToString(", ")
-                                    } else {
-                                        (trendsTr.take(6) + trendsGlobal.take(4)).joinToString(", ")
-                                    }
-
-                                    val prompt = buildString {
-                                        appendLine("Sen deneyimli bir TikTok ve Instagram Reels kısa video algoritma koçusun.")
-                                        appendLine("Görev: Bana BUGÜN çekebileceğim, izlenme, yorum, kaydetme ve paylaşım getirecek 3 FARKLI 10-15 saniyelik kısa video önerisi ve birebir okuma metni hazırla.")
-                                        appendLine("Platform: $selectedPlatform")
-                                        if (niche.isNotBlank()) appendLine("İçerik Üreticisinin Alanı / Nişi: $niche")
-                                        if (tone.isNotBlank()) appendLine("Konuşma Tarzı: $tone")
-                                        if (accountProfile.isNotBlank()) {
-                                            appendLine("Hesap İstatistik ve Algoritma Hafızası:")
-                                            appendLine(accountProfile)
-                                        }
-                                        if (activeTrends.isNotBlank()) {
-                                            appendLine("Bugün Türkiye ve Dünyada Yükselen Trend Başlıkları: $activeTrends")
-                                            appendLine("Mümkünse bu trendlerin ruhunu veya merak tetikleyicisini üreticinin alanıyla doğal şekilde eşleştir.")
-                                        }
-                                        if (extraTopic.isNotBlank()) {
-                                            appendLine("Kullanıcının Bugün İçin Özel İsteği: $extraTopic")
-                                        }
-                                        appendLine()
-                                        appendLine("KURALLAR:")
-                                        appendLine("- Her okuma metni KESİNLİKLE 30 ile 45 kelime arasında olsun (kameraya okunduğunda tam 10-15 saniye sürsün).")
-                                        appendLine("- Yapay, robotik veya klişe girişler (Merhaba arkadaşlar vb.) kullanma. Doğrudan vurucu ilk 2 saniye kancasıyla başla.")
-                                        appendLine("- Türkçe, akıcı, doğal konuşma dili kullan.")
-                                        appendLine("- Her 3 öneriyi şu formatta ver:")
-                                        appendLine("1) VİDEO FİKRİ VE NEDEN TUTAR?")
-                                        appendLine("2) İLK 2 SANİYE KANCA:")
-                                        appendLine("3) 10-15 SANİYELİK OKUMA METNİ:")
-                                        appendLine("4) YORUM / KAYDETME KAPANIŞI:")
-                                    }
-
-                                    val res = ApiClient.callGemini(apiKey, modelName, prompt)
-                                    isGenerating = false
-                                    res.onSuccess { text ->
-                                        generatedScript = text
-                                        prefs.edit().putString("last_script", text).apply()
-                                    }.onFailure { err ->
-                                        Toast.makeText(context, err.message, Toast.LENGTH_LONG).show()
-                                    }
-                                }
-                            },
-                            enabled = !isGenerating,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(54.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = AccentPink),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            if (isGenerating) {
-                                CircularProgressIndicator(color = Color.White, modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Text("Algoritma eşleştiriliyor...", color = Color.White)
-                            } else {
-                                Text("⚡ Bugünün 10-15 sn Metnini Üret", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    }
+                    OutlinedTextField(value = topic, onValueChange = { topic = it }, label = { Text("Özel konu (isteğe bağlı)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    Button(
+                        onClick = {
+                            if (apiKey.isBlank()) { msg("Önce Ayarlar'dan API anahtarını gir."); tab = 3; return@Button }
+                            scope.launch {
+                                busy = true
+                                if (trList.isEmpty() && glbList.isEmpty()) { trList = ApiClient.fetchTrends("TR"); glbList = ApiClient.fetchTrends("US") }
+                                val tr = if (selTrends.isNotEmpty()) selTrends.joinToString(", ") else (trList.take(6) + glbList.take(4)).joinToString(", ")
+                                val p = "Sen TikTok ve Instagram Reels algoritma koçusun. Platform: $plat. Alan: $niche. Tarz: $tone. Hesap: $profile. Trendler: $tr. Özel Konu: $topic. Bugün çekebileceğim 3 FARKLI 10-15 sn video önerisi ve 30-45 kelimelik okuma metni yaz. Klişe giriş yapma, ilk 2 sn kancasıyla başla. Format: 1) VİDEO FİKRİ 2) İLK 2 SN KANCA 3) 10-15 SN OKUMA METNİ 4) YORUM/KAYDETME KAPANIŞI."
+                                ApiClient.callGemini(apiKey, model, p).onSuccess {
+                                    script = it; prefs.edit().putString("last_script", it).apply()
+                                }.onFailure { msg(it.message ?: "Hata") }
+                                busy = false
                             }
-                        }
-
-                        if (generatedScript.isNotEmpty()) {
-                            Card(
-                                colors = CardDefaults.cardColors(containerColor = CardDark),
-                                shape = RoundedCornerShape(16.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(modifier = Modifier.padding(16.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Button(
-                                            onClick = { showReader = true },
-                                            colors = ButtonDefaults.buttonColors(containerColor = AccentCyan),
-                                            modifier = Modifier.weight(1f)
-                                        ) {
-                                            Text("📖 Tam Ekran Oku", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                                        }
-                                        OutlinedButton(
-                                            onClick = {
-                                                clipboard.setText(AnnotatedString(generatedScript))
-                                                Toast.makeText(context, "Metin kopyalandı!", Toast.LENGTH_SHORT).show()
-                                            },
-                                            modifier = Modifier.weight(1f)
-                                        ) {
-                                            Text("📋 Kopyala", color = TextMain, fontSize = 12.sp)
-                                        }
-                                    }
-                                    Spacer(modifier = Modifier.height(14.dp))
-                                    Text(
-                                        text = generatedScript,
-                                        color = TextMain,
-                                        fontSize = 14.sp,
-                                        lineHeight = 21.sp
-                                    )
+                        },
+                        enabled = !busy, colors = ButtonDefaults.buttonColors(containerColor = Pink),
+                        modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(14.dp)
+                    ) { Text(if (busy) "Hazırlanıyor..." else "⚡ Bugünün 10-15 sn Metnini Üret", color = Color.White, fontWeight = FontWeight.Bold) }
+                    if (script.isNotEmpty()) {
+                        Card(colors = CardDefaults.cardColors(containerColor = CardBg), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(14.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(onClick = { reader = true }, colors = ButtonDefaults.buttonColors(containerColor = Cyan), modifier = Modifier.weight(1f)) { Text("📖 Oku", color = Color.Black, fontWeight = FontWeight.Bold) }
+                                    OutlinedButton(onClick = { clip.setText(AnnotatedString(script)); msg("Kopyalandı!") }, modifier = Modifier.weight(1f)) { Text("📋 Kopyala", color = Txt) }
                                 }
+                                Spacer(Modifier.height(10.dp))
+                                Text(script, color = Txt, fontSize = 14.sp, lineHeight = 20.sp)
                             }
                         }
                     }
                 }
-
                 1 -> {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Text(
-                            text = "Hesap & İstatistik Okuyucu",
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = TextMain
-                        )
-                        Text(
-                            text = "TikTok Studio veya Instagram İstatistik ekranının görüntüsünü yükle. Uygulama izlenme, beğeni, yorum, paylaşım ve hangi videonun neden patladığını okuyup hafızaya ekler.",
-                            fontSize = 13.sp,
-                            color = TextSub
-                        )
-
+                    Text("Hesap & İstatistik Okuyucu", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Txt)
+                    Button(onClick = { picker.launch("image/*") }, colors = ButtonDefaults.buttonColors(containerColor = CardBg), modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                        Text("🖼️ İstatistik Ekran Görüntüsü Seç", color = Cyan, fontWeight = FontWeight.Bold)
+                    }
+                    preview?.let { bmp ->
+                        Image(bmp.asImageBitmap(), null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black))
                         Button(
-                            onClick = { imagePicker.launch("image/*") },
-                            colors = ButtonDefaults.buttonColors(containerColor = CardDark),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(50.dp),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text("🖼️ Galeriden İstatistik Ekran Görüntüsü Seç", color = AccentCyan, fontWeight = FontWeight.Bold)
-                        }
+                            onClick = {
+                                if (apiKey.isBlank()) { msg("Önce API anahtarını gir."); tab = 3; return@Button }
+                                val uri = imgUri ?: return@Button
+                                scope.launch {
+                                    busy = true
+                                    val b64 = ApiClient.uriToBase64Jpeg(ctx, uri)
+                                    if (b64 == null) { busy = false; msg("Görsel okunamadı."); return@launch }
+                                    val p = "Bu TikTok/Instagram istatistik görselindeki tüm sayıları ve video konularını oku. Önceki hafıza: $profile. Yeni veriyi birleştirip 4 başlıkta kısa Türkçe özet ver: 1) METRİKLER 2) EN ÇOK TUTAN İÇERİK 3) ZAYIF NOKTA 4) ALGORİTMA STRATEJİSİ."
+                                    ApiClient.callGemini(apiKey, model, p, b64).onSuccess {
+                                        profile = it; prefs.edit().putString("account_profile", it).apply(); msg("Hafıza güncellendi!")
+                                    }.onFailure { msg(it.message ?: "Hata") }
+                                    busy = false
+                                }
+                            },
+                            enabled = !busy, colors = ButtonDefaults.buttonColors(containerColor = Pink), modifier = Modifier.fillMaxWidth().height(50.dp)
+                        ) { Text(if (busy) "Görsel okunuyor..." else "🔍 Analiz Et ve Hafızaya Ekle", color = Color.White, fontWeight = FontWeight.Bold) }
+                    }
+                    HorizontalDivider(color = Color(0xFF2B2B3B))
+                    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                        Text("Kayıtlı Hesap Hafızan", fontWeight = FontWeight.Bold, color = Cyan)
+                        if (profile.isNotEmpty()) TextButton(onClick = { profile = ""; prefs.edit().remove("account_profile").apply() }) { Text("Temizle", color = Pink) }
+                    }
+                    OutlinedTextField(value = profile, onValueChange = { profile = it; prefs.edit().putString("account_profile", it).apply() }, modifier = Modifier.fillMaxWidth().heightIn(min = 140.dp))
+                }
+                2 -> {
+                    Text("Günün Trend Radarı", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Txt)
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                busy = true; trList = ApiClient.fetchTrends("TR"); glbList = ApiClient.fetchTrends("US"); busy = false
+                                if (trList.isEmpty() && glbList.isEmpty()) msg("Trendlere ulaşılamadı.")
+                            }
+                        },
+                        enabled = !busy, colors = ButtonDefaults.buttonColors(containerColor = Cyan), modifier = Modifier.fillMaxWidth().height(48.dp)
+                    ) { Text(if (busy) "Çekiliyor..." else "🔄 TR & Global Trendleri Çek", color = Color.Black, fontWeight = FontWeight.Bold) }
+                    if (selTrends.isNotEmpty()) Text("Seçili (${selTrends.size}): ${selTrends.joinToString(", ")}", color = Pink, fontSize = 12.sp)
+                    if (trList.isNotEmpty()) {
+                        Text("🇹🇷 Türkiye", fontWeight = FontWeight.Bold, color = Txt)
+                        trList.forEach { t -> TrendRow(t, selTrends.contains(t)) { selTrends = if (selTrends.contains(t)) selTrends - t else selTrends + t } }
+                    }
+                    if (glbList.isNotEmpty()) {
+                        Text("🌍 Global", fontWeight = FontWeight.Bold, color = Txt)
+                        glbList.forEach { t -> TrendRow(t, selTrends.contains(t)) { selTrends = if (selTrends.contains(t)) selTrends - t else selTrends + t } }
+                    }
+                }
+                3 -> {
+                    Text("Ayarlar", fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Txt)
+                    OutlinedTextField(
+                        value = apiKey, onValueChange = { apiKey = it }, label = { Text("Gemini API Anahtarı") },
+                        visualTransformation = if (showKey) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = { Text(if (showKey) "Gizle" else "Göster", color = Cyan, fontSize = 12.sp, modifier = Modifier.clickable { showKey = !showKey }.padding(end = 10.dp)) },
+                        modifier = Modifier.fillMaxWidth(), singleLine = true
+                    )
+                    OutlinedTextField(value = model, onValueChange = { model = it }, label = { Text("Model Adı") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(value = niche, onValueChange = { niche = it }, label = { Text("İçerik Alanın / Nişin") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(value = tone, onValueChange = { tone = it }, label = { Text("Konuşma Tarzın") }, modifier = Modifier.fillMaxWidth())
+                    Button(
+                        onClick = {
+                            prefs.edit().putString("api_key", apiKey.trim()).putString("model_name", model.trim().ifEmpty { "gemini-2.5-flash" }).putString("niche", niche.trim()).putString("tone", tone.trim()).apply()
+                            msg("Ayarlar kaydedildi!")
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = Pink), modifier = Modifier.fillMaxWidth().height(50.dp)
+                    ) { Text("💾 Kaydet", color = Color.White, fontWeight = FontWeight.Bold) }
+                }
+            }
+        }
+    }
+}
 
-                        previewBitmap?.let { bmp ->
-                            Image(
-                                bitmap = bmp.asImageBitmap(),
-                                contentDescription = "Seçilen İstatistik",
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(220.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(Color.Black)
-                            )
-
-                            Button(
-                                onClick = {
-                                    if (apiKey.isBlank()) {
-                                        Toast.makeText(context, "Önce Ayarlar'dan API anahtarını gir.", Toast.LENGTH_LONG).show()
-                                        selectedTab = 3
-                                        return@Button
-                                    }
-                                    val uri = pickedImageUri ?: return@Button
-                                    scope.laun
+@Composable
+private fun TrendRow(title: String, sel: Boolean, onClick: () -> Unit) {
+    Card(colors = CardDefaults.cardColors(containerColor = if (sel) Color(0xFF2F1826) else CardBg), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth().clickable { onClick() }) {
+        Row(Modifier.fillMaxWidth().padding(12.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            Text(title, color = Txt, fontSize = 14.sp, modifier = Modifier.weight(1f))
+            Text(if (sel) "✓" else "+", color = if (sel) Pink else Cyan, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+// SON
