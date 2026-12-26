@@ -86,7 +86,7 @@ fun DashboardScreen(
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("@${latest.username} ($activePlat)", color = DCyan, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         Text("Takipçi: ${ProStorage.formatCount(latest.followers)} • Ort: ${ProStorage.formatCount(latest.avgViews)}", color = DTxt, fontSize = 12.sp)
-                        Text("Paylaşım: ${String.format("\%.2f\%\%", latest.shareRate)} • Kaydetme: ${String.format("%.2f%%", latest.saveRate)}", color = DGold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Paylaşım: " + String.format("%.2f", latest.shareRate) + "% • Kaydetme: " + String.format("%.2f", latest.saveRate) + "%", color = DGold, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                         Text("${latest.videos.size} video • ${latest.sampleComments.size} yorum yakalandı", color = DSub, fontSize = 11.sp)
                     }
                 }
@@ -128,7 +128,7 @@ fun DashboardScreen(
                         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                             Text(v.title, color = DTxt, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 6.dp))
                             Box(Modifier.clip(RoundedCornerShape(6.dp)).background(tagColor(v.tag).copy(alpha = 0.2f)).padding(horizontal = 7.dp, vertical = 3.dp)) {
-                                Text("${v.tag}${v.score}", color = tagColor(v.tag), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text("${v.tag} ${v.score}", color = tagColor(v.tag), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                         Text("👁️ ${ProStorage.formatCount(v.views)}  ❤️ ${ProStorage.formatCount(v.likes)}  💬 ${ProStorage.formatCount(v.comments)}  ↗️ ${ProStorage.formatCount(v.shares)}  🔖 ${ProStorage.formatCount(v.saves)}", color = DSub, fontSize = 11.sp)
@@ -182,7 +182,7 @@ fun DashboardScreen(
             Card(colors = CardDefaults.cardColors(containerColor = DCard), shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(10.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("[${c.platform}] @${c.username} •${ProStorage.formatCount(c.followers)}", color = DCyan, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("[${c.platform}] @${c.username} • ${ProStorage.formatCount(c.followers)}", color = DCyan, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         Text("Ort: ${ProStorage.formatCount(c.avgViews)} • Sağlık: ${c.healthScore}/100", color = DSub, fontSize = 11.sp)
                     }
                     TextButton(onClick = { onRemoveCompetitor(c.username, c.platform) }) { Text("Sil", color = DPink, fontSize = 12.sp) }
