@@ -37,7 +37,7 @@ object ApiClient {
                     val txt = extractGeminiText(body)
                     if (txt.isNotEmpty()) return@withContext Result.success(txt)
                 }
-                lastErr = "Gemini ($code): ${extractErr(body)}"
+                lastErr = "Gemini ($code):${extractErr(body)}"
                 if (code == 401 || code == 403) break
                 delay(350)
             }
@@ -49,7 +49,7 @@ object ApiClient {
                         val txt = extractGeminiText(body)
                         if (txt.isNotEmpty()) return@withContext Result.success(txt)
                     }
-                    lastErr = "Gemini ($code): ${extractErr(body)}"
+                    lastErr = "Gemini ($code):${extractErr(body)}"
                 }
             }
         }
@@ -62,7 +62,7 @@ object ApiClient {
                     val txt = extractGroqText(body)
                     if (txt.isNotEmpty()) return@withContext Result.success(txt)
                 }
-                lastErr = "Groq ($code): ${extractErr(body)}"
+                lastErr = "Groq ($code):${extractErr(body)}"
                 delay(300)
             }
         }
@@ -117,26 +117,31 @@ object ApiClient {
         JSONObject(body).optJSONObject("error")?.optString("message")?.ifBlank { body } ?: body
     } catch (_: Exception) { body }
 
-    private fun discoverModels(apiKey: String): List<String> = try {
-        val conn = (URL("https://generativelanguage.googleapis.com/v1beta/models?key=$apiKey").openConnection() as HttpURLConnection).apply {
-            connectTimeout = 8000; readTimeout = 8000
-        }
-        if (conn.responseCode !in 200..299) { conn.disconnect(); emptyList() } else {
-            val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            conn.disconnect()
-            val arr = JSONObject(body).optJSONArray("models") ?: return emptyList()
-            val blocked = listOf("tts", "image", "audio", "live", "embedding", "vision", "robotics")
-            val out = mutableListOf<String>()
-            for (i in 0 until arr.length()) {
-                val o = arr.getJSONObject(i)
-                val methods = o.optJSONArray("supportedGenerationMethods")?.toString() ?: ""
-                val n = o.optString("name").removePrefix("models/")
-                val low = n.lowercase()
-                if (methods.contains("generateContent") && blocked.none { low.contains(it) } && (low.contains("flash") || low.contains("gemma"))) out.add(n)
+    private fun discoverModels(apiKey: String): List<String> {
+        return try {
+            val conn = (URL("https://generativelanguage.googleapis.com/v1beta/models?key=$apiKey").openConnection() as HttpURLConnection).apply {
+                connectTimeout = 8000; readTimeout = 8000
             }
-            out
-        }
-    } catch (_: Exception) { emptyList() }
+            if (conn.responseCode !in 200..299) {
+                conn.disconnect()
+                emptyList()
+            } else {
+                val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                conn.disconnect()
+                val arr = JSONObject(body).optJSONArray("models") ?: return emptyList()
+                val blocked = listOf("tts", "image", "audio", "live", "embedding", "vision", "robotics")
+                val out = mutableListOf<String>()
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    val methods = o.optJSONArray("supportedGenerationMethods")?.toString() ?: ""
+                    val n = o.optString("name").removePrefix("models/")
+                    val low = n.lowercase()
+                    if (methods.contains("generateContent") && blocked.none { low.contains(it) } && (low.contains("flash") || low.contains("gemma"))) out.add(n)
+                }
+                out
+            }
+        } catch (_: Exception) { emptyList() }
+    }
 
     suspend fun readMediaBase64(ctx: Context, uri: Uri, maxBytes: Int = 14 * 1024 * 1024): Pair<String, String>? = withContext(Dispatchers.IO) {
         try {
