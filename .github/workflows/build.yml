@@ -1,4 +1,4 @@
-name: ViralKoc PRO APK Derle
+name: ViralKoc PRO v4 Master APK
 
 on:
   push:
@@ -12,16 +12,65 @@ jobs:
       - name: Kodu Indir
         uses: actions/checkout@v4
 
-      - name: Klasorleri Otomatik Duzenle
+      - name: Klasorleri ve Ozel Logoyu Hazirla
         run: |
-          mkdir -p app/src/main/java/com/viralkoc/app
+          mkdir -p app/src/main/java/com/viralkoc/app app/src/main/res/drawable app/src/main/res/drawable-v26
           M=$(find . -path "./app/src/main/AndroidManifest.xml" -prune -o -iname "AndroidManifest.xml" -print -quit)
           if [ -n "$M" ]; then mv "$M" app/src/main/AndroidManifest.xml; fi
           find . -path "./app/src/main/java/com/viralkoc/app" -prune -o -path "./.git" -prune -o -name "*.kt" -print | while read -r f; do
             mv "$f" "app/src/main/java/com/viralkoc/app/$(basename "$f")"
           done
           rm -rf app/app
-          ls -la app/src/main/java/com/viralkoc/app
+
+          cat << 'EOF' > app/src/main/res/drawable/ic_vk_bg.xml
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+            <path android:fillColor="#0B0B14" android:pathData="M0,0h108v108h-108z"/>
+            <path android:fillColor="#1A102B" android:pathData="M0,0h108v62L0,92z"/>
+            <path android:fillColor="#30FF2E63" android:pathData="M84,22m-30,0a30,30 0,1 1,60 0a30,30 0,1 1,-60 0"/>
+            <path android:fillColor="#2808D9D6" android:pathData="M24,86m-28,0a28,28 0,1 1,56 0a28,28 0,1 1,-56 0"/>
+          </vector>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/ic_vk_fg.xml
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+            <path android:strokeColor="#08D9D6" android:strokeWidth="2.8" android:fillColor="#00000000" android:pathData="M54,25a29,29 0,1 0,0 58a29,29 0,1 0,0 -58"/>
+            <path android:fillColor="#FF2E63" android:pathData="M43,36L73,54L43,72Z"/>
+            <path android:fillColor="#FFFFFF" android:pathData="M55,33L44,55L54,55L50,75L66,51L55,51Z"/>
+          </vector>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable-v26/ic_vk_launcher.xml
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+            <background android:drawable="@drawable/ic_vk_bg"/>
+            <foreground android:drawable="@drawable/ic_vk_fg"/>
+          </adaptive-icon>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/ic_vk_launcher.xml
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+            <path android:fillColor="#0B0B14" android:pathData="M0,0h108v108h-108z"/>
+            <path android:strokeColor="#08D9D6" android:strokeWidth="3" android:fillColor="#00000000" android:pathData="M54,18a36,36 0,1 0,0 72a36,36 0,1 0,0 -72"/>
+            <path android:fillColor="#FF2E63" android:pathData="M41,32L77,54L41,76Z"/>
+            <path android:fillColor="#FFFFFF" android:pathData="M56,28L42,56L54,56L49,80L69,50L56,50Z"/>
+          </vector>
+          EOF
+
+          python3 - << 'PYEOF'
+          import re, pathlib
+          p = pathlib.Path("app/src/main/AndroidManifest.xml")
+          if p.exists():
+              txt = p.read_text(encoding="utf-8")
+              def fix(m):
+                  tag = m.group(0)
+                  for k, v in [("android:icon", "@drawable/ic_vk_launcher"), ("android:roundIcon", "@drawable/ic_vk_launcher"), ("android:label", "ViralKoc PRO")]:
+                      if re.search(rf'{k}\s*=\s*"[^"]*"', tag):
+                          tag = re.sub(rf'{k}\s*=\s*"[^"]*"', f'{k}="{v}"', tag)
+                      else:
+                          tag = tag[:-1] + f' {k}="{v}">'
+                  return tag
+              txt = re.sub(r'<application\b[^>]*>', fix, txt, count=1)
+              p.write_text(txt, encoding="utf-8")
+          PYEOF
 
       - name: Java 17 Kur
         uses: actions/setup-java@v4
@@ -40,5 +89,5 @@ jobs:
       - name: APK Dosyasini Yukle
         uses: actions/upload-artifact@v4
         with:
-          name: ViralKoc-PRO-v2-APK
+          name: ViralKoc-PRO-v4-Master-APK
           path: app/build/outputs/apk/debug/app-debug.apk
