@@ -8,13 +8,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.*
 import androidx.compose.ui.viewinterop.AndroidView
 import org.json.JSONObject
 import org.json.JSONTokener
@@ -39,18 +37,36 @@ private const val EXTRACT_JS = """
   if (fl === '0') fl = txt('[data-e2e="followers-count"]') || '0';
   if (lk === '0') lk = txt('[data-e2e="likes-count"]') || '0';
   if (!bio) bio = txt('[data-e2e="user-bio"]') || '';
-  var links = document.querySelectorAll('a[href*="/video/"]');
-  for (var i=0; i<links.length; i++) {
-    var a = links[i], href = a.href || '';
-    var m = href.match(/\/video\/(\d+)/);
+  var cards = document.querySelectorAll('[data-e2e="user-post-item"], [data-e2e="user-post-item-list"] > div');
+  for (var i=0; i<cards.length; i++) {
+    var c = cards[i];
+    var a = c.querySelector('a[href*="/video/"], a[href*="/photo/"]');
+    if (!a) continue;
+    var href = a.href || '';
+    var m = href.match(/\/(?:video|photo)\/(\d+)/);
     var id = m ? m[1] : ('v'+i);
     if (seen[id]) continue; seen[id] = true;
-    var img = a.querySelector('img');
-    var vEl = a.querySelector('[data-e2e="video-views"], strong');
-    var title = (img && img.alt) ? img.alt.trim() : (a.getAttribute('title') || a.innerText || '').replace(/\s+/g,' ').trim();
+    var vEl = c.querySelector('[data-e2e="video-views"], strong');
+    var descEl = c.querySelector('[data-e2e="user-post-item-desc"]');
+    var img = c.querySelector('img');
+    var title = (descEl && descEl.innerText) ? descEl.innerText.trim() : ((img && img.alt) ? img.alt.trim() : (a.getAttribute('title') || ''));
+    title = title.replace(/\s+/g,' ').trim();
     var views = vEl ? vEl.innerText.trim() : '0';
     if (!title || title === views) title = 'Video #' + (vids.length + 1);
     vids.push({id:id, title:title.slice(0,140), views:views, url:href});
+  }
+  if (vids.length === 0) {
+    var links = document.querySelectorAll('a[href*="/video/"], a[href*="/photo/"]');
+    for (var j=0; j<links.length; j++) {
+      var la = links[j], lhref = la.href || '';
+      var lm = lhref.match(/\/(?:video|photo)\/(\d+)/);
+      var lid = lm ? lm[1] : ('l'+j);
+      if (seen[lid]) continue; seen[lid] = true;
+      var lv = la.querySelector('strong, [data-e2e="video-views"]');
+      var limg = la.querySelector('img');
+      var lt = ((limg && limg.alt) || la.getAttribute('title') || la.innerText || '').replace(/\s+/g,' ').trim();
+      vids.push({id:lid, title:(lt || ('Video #'+(vids.length+1))).slice(0,140), views:lv ? lv.innerText.trim() : '0', url:lhref});
+    }
   }
   if (vids.length === 0) {
     var rows = document.querySelectorAll('tr, [role="row"]');
@@ -75,7 +91,7 @@ fun TikTokScannerScreen(
 ) {
     val ctx = LocalContext.current
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
-    var statusText by remember { mutableStateOf("Sayfa yükleniyor... Doğrulama çıkarsa geçip Tara'ya bas.") }
+    var statusText by remember { mutableStateOf("Masaüstü modu açılıyor... Videolar gelince Tara'ya bas.") }
     val cleanUser = targetUsername.trim().removePrefix("@")
     val initialUrl = if (startInStudio || cleanUser.isEmpty()) "https://www.tiktok.com/tiktokstudio/content" else "https://www.tiktok.com/@$cleanUser"
 
@@ -103,12 +119,18 @@ fun TikTokScannerScreen(
                     settings.databaseEnabled = true
                     settings.useWideViewPort = true
                     settings.loadWithOverviewMode = true
-                    settings.userAgentString = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
+                    settings.builtInZoomControls = true
+                    settings.displayZoomControls = false
+                    settings.userAgentString = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
                     CookieManager.getInstance().setAcceptCookie(true)
                     CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                     webViewClient = object : WebViewClient() {
+                        override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                            val url = request?.url?.toString() ?: return false
+                            return !(url.startsWith("http://") || url.startsWith("https://"))
+                        }
                         override fun onPageFinished(view: WebView?, url: String?) {
-                            statusText = "Hazır: Videolar görününce aşağıdaki 'Tara ve Kaydet' butonuna bas."
+                            statusText = "Hazır: Videolar yüklenince 'Tara ve Kaydet' butonuna bas."
                         }
                     }
                     loadUrl(initialUrl)
