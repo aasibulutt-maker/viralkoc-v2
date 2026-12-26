@@ -12,6 +12,18 @@ jobs:
       - name: Kodu Indir
         uses: actions/checkout@v4
 
+      - name: Klasorleri Duzelt
+        run: |
+          mkdir -p app/src/main/java/com/viralkoc/app
+          M=$(find . -path "./app/src/main/AndroidManifest.xml" -prune -o -iname "AndroidManifest.xml" -print -quit)
+          if [ -n "$M" ]; then mv "$M" app/src/main/AndroidManifest.xml; fi
+          A=$(find . -path "./app/src/main/java/com/viralkoc/app/ApiClient.kt" -prune -o -iname "ApiClient.kt" -print -quit)
+          if [ -n "$A" ]; then mv "$A" app/src/main/java/com/viralkoc/app/ApiClient.kt; fi
+          C=$(find . -path "./app/src/main/java/com/viralkoc/app/MainActivity.kt" -prune -o -iname "MainActivity.kt" -print -quit)
+          if [ -n "$C" ]; then mv "$C" app/src/main/java/com/viralkoc/app/MainActivity.kt; fi
+          rm -rf app/app
+          ls -la app/src/main app/src/main/java/com/viralkoc/app
+
       - name: Java 17 Kur
         uses: actions/setup-java@v4
         with:
