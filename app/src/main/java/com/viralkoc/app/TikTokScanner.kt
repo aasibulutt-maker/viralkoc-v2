@@ -196,19 +196,19 @@ fun TikTokScannerScreen(
     val ctx = LocalContext.current
     val isIg = platform.equals("Instagram", true)
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
-    var statusText by remember { mutableStateOf("Derin ağ dinleyici aktif... Sayfa yüklenince 'Derin Tara'ya bas.") }
+    var statusText by remember { mutableStateOf("Sayfa yükleniyor... Studio siyah kalırsa '@Profil'e bas.") }
     val cleanTarget = target.trim().removePrefix("@")
     val encodedQ = remember(cleanTarget) { URLEncoder.encode(cleanTarget.ifBlank { "viral psychology facts" }, "UTF-8") }
 
     val initialUrl = when (mode) {
         ScanMode.LINK -> if (target.trim().startsWith("http")) target.trim() else "https://${target.trim()}"
         ScanMode.GLOBAL -> "https://www.tiktok.com/search/video?q=$encodedQ"
-        ScanMode.STUDIO -> "https://www.tiktok.com/tiktokstudio/content"
+        ScanMode.STUDIO -> if (cleanTarget.isNotEmpty()) "https://www.tiktok.com/@$cleanTarget" else "https://www.tiktok.com/tiktokstudio/content"
         ScanMode.PROFILE -> when {
             isIg && cleanTarget.isNotEmpty() -> "https://www.instagram.com/$cleanTarget/reels/"
             isIg -> "https://www.instagram.com/"
             cleanTarget.isNotEmpty() -> "https://www.tiktok.com/@$cleanTarget"
-            else -> "https://www.tiktok.com/tiktokstudio/content"
+            else -> "https://www.tiktok.com/"
         }
     }
 
@@ -220,7 +220,7 @@ fun TikTokScannerScreen(
             val hdr = when (mode) {
                 ScanMode.GLOBAL -> "🌍 Global Viral Avcısı"
                 ScanMode.LINK -> "🔗 Video Klon Tarayıcı"
-                ScanMode.STUDIO -> "🎛️ TikTok Studio"
+                ScanMode.STUDIO -> "🎛️ TikTok Röntgen"
                 ScanMode.PROFILE -> if (isCompetitor) "Rakip ($platform)" else "📡 $platform Röntgen"
             }
             Text(hdr, color = Color(0xFF08D9D6), fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -247,13 +247,14 @@ fun TikTokScannerScreen(
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
                     settings.databaseEnabled = true
-                    settings.useWideViewPort = true
                     settings.loadWithOverviewMode = true
-                    settings.builtInZoomControls = true
-                    settings.displayZoomControls = false
-                    settings.userAgentString = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
+                    settings.useWideViewPort = true
+                    settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                    settings.mediaPlaybackRequiresUserGesture = false
+                    settings.userAgentString = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36"
                     CookieManager.getInstance().setAcceptCookie(true)
                     CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                    webChromeClient = WebChromeClient()
                     webViewClient = object : WebViewClient() {
                         override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                             val u = request?.url?.toString() ?: return false
@@ -264,7 +265,7 @@ fun TikTokScannerScreen(
                         }
                         override fun onPageFinished(view: WebView?, url: String?) {
                             view?.evaluateJavascript(HOOK_JS, null)
-                            statusText = "Hazır: 'Daha Fazla' ile kaydırıp 'Derin Tara'ya bas (beğeni/paylaşım/kaydetme yakalanır)."
+                            statusText = "Hazır: 'Daha Fazla' ile kaydırıp 'Derin Tara'ya bas."
                         }
                     }
                     loadUrl(initialUrl)
@@ -277,7 +278,7 @@ fun TikTokScannerScreen(
                 onClick = {
                     webViewRef?.evaluateJavascript(HOOK_JS, null)
                     webViewRef?.evaluateJavascript("window.scrollBy(0, 1500);", null)
-                    statusText = "Kaydırıldı, yeni video metrikleri arka planda yakalanıyor..."
+                    statusText = "Kaydırıldı, yeni video metrikleri yakalanıyor..."
                 },
                 modifier = Modifier.weight(1f), shape = RoundedCornerShape(10.dp)
             ) { Text("⬇️ Daha Fazla", color = Color.White, fontSize = 12.sp) }
@@ -320,19 +321,19 @@ fun TikTokScannerScreen(
                                     GlobalViralItem(v.id, v.title, v.views, v.likes, v.comments, v.shares, v.saves, cleanTarget, if (mode == ScanMode.LINK) "KlonLink" else "Global", v.url, comms.take(10))
                                 }
                                 if (gList.isEmpty() && comms.isEmpty()) {
-                                    Toast.makeText(ctx, "Henüz video yakalanmadı; sayfayı biraz kaydırıp tekrar dene.", Toast.LENGTH_LONG).show()
+                                    Toast.makeText(ctx, "Henüz video yakalanmadı; sayfayı kaydırıp tekrar dene.", Toast.LENGTH_LONG).show()
                                 } else {
                                     onGlobalScanned(gList.ifEmpty { listOf(GlobalViralItem("link_${System.currentTimeMillis()}", bio.ifBlank { cleanTarget }, 0, 0, 0, 0, 0, cleanTarget, "KlonLink", initialUrl, comms.take(15))) })
                                 }
                             } else {
                                 if (fl == 0L && vids.isEmpty() && bio.isBlank()) {
-                                    Toast.makeText(ctx, "Sayfa tam yüklenmedi veya doğrulama ekranında.", Toast.LENGTH_LONG).show()
+                                    Toast.makeText(ctx, "Sayfa tam yüklenmedi; '@Profil'e basıp dene.", Toast.LENGTH_LONG).show()
                                 } else {
                                     onAccountScanned(ProStorage.analyzeSnapshot(uname, fl, flg, lk, bio, vids, platform, comms))
                                 }
                             }
                         } catch (_: Exception) {
-                            Toast.makeText(ctx, "Tarama okunamadı, sayfayı biraz kaydırıp tekrar dene.", Toast.LENGTH_LONG).show()
+                            Toast.makeText(ctx, "Tarama okunamadı, tekrar dene.", Toast.LENGTH_LONG).show()
                         }
                     }
                 },
